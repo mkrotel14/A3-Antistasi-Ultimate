@@ -140,6 +140,8 @@ contain at least:
 id
 position and direction
 state: deploying | active | destroyed
+service radius
+minimum separation radius
 service object references
 core building reference
 marker name
@@ -160,7 +162,8 @@ legacy campaign saves.
 1. Commander selects `FOB` from the commander deployment menu.
 2. The client validates obvious placement rules and shows a placement marker.
 3. The server validates commander permission, resources, distance from hostile
-   zones, surface, overlap, maximum FOB count, and enemy proximity.
+   zones, surface, maximum FOB count, enemy proximity, and separation from the
+   central HQ and every existing FOB.
 4. A placeable FOB kit is consumed or a deployment task is created. The kit
    should be carried to the selected location, matching the requested physical
    commitment instead of instant remote construction.
@@ -173,6 +176,28 @@ The exact kit implementation should reuse the established placement flow used
 by rally points (`HR_GRG_fnc_confirmPlacement`) if that gives us a safe movable
 object. It must not silently spawn the FOB at the map click location without a
 carrying/deployment step.
+
+### FOB spacing and radius
+
+There can be multiple active FOBs. To prevent a stack of overlapping bases, the
+server must enforce a configurable `STK_fobMinimumSeparation` from:
+
+- the central HQ service area;
+- every active or deploying FOB;
+- optionally, selected cities and other protected locations.
+
+The placement UI should draw the existing FOB exclusion circles and reject a
+candidate if the candidate's center is inside another FOB's exclusion radius.
+The server repeats this check at deployment time, because client placement
+ previews are not authoritative. A destroyed FOB may continue reserving its
+ location until rebuilt or explicitly removed, according to the campaign
+setting, so repeated destruction cannot be used to create overlapping bases.
+
+`STK_fobMinimumSeparation` is separate from `STK_fobServiceRadius`. The first
+controls how far apart FOB centers must be; the second controls where the FOB's
+arsenal, Bazaar, laptop, respawn, defense, and local services are considered
+available. The default should be large enough that service circles do not
+meaningfully overlap, while remaining configurable in the mission parameters.
 
 ### FOB services
 
@@ -468,8 +493,9 @@ can be added after enemy proximity and factory defense rules are proven.
 ### Phase 0 — design and seams
 
 - Create the `stonks` addon skeleton and register it with HEMTT.
-- Add configuration values for maximum FOB count, costs, destruction behavior,
-  disguise cooldown, and proximity radius.
+- Add configuration values for maximum FOB count, FOB service radius, minimum
+  FOB separation, costs, destruction behavior, disguise cooldown, and
+  proximity radius.
 - Add the save/load plugin handler and a small diagnostics logger.
 - Decide exact FOB kit class, core building class, and shared arsenal/Bazaar
   interaction classes.
@@ -535,7 +561,10 @@ can be added after enemy proximity and factory defense rules are proven.
 
 - Petros remains at the central HQ and is never required to travel with the
   group.
-- A commander can deploy a FOB by carrying/placing the approved kit.
+- A commander can deploy multiple FOBs by carrying/placing the approved kit.
+- FOB placement rejects overlap with HQ and existing active/deploying FOBs
+  using the configured minimum separation radius.
+- Each FOB has an independent service radius and defense core.
 - The FOB has working arsenal, purchase, map/laptop, flag, and travel services.
 - Arsenal contents/unlocks are shared exactly as designed and do not duplicate
   or reset on FOB creation.
