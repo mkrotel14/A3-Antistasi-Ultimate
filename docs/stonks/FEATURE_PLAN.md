@@ -104,6 +104,24 @@ Antistasi already exposes the correct plugin mechanism:
 FOB records should be stored under one namespaced key such as
 `STK_fobSaveData`. Disguise is transient player state and should not be saved.
 
+### Respawn, population, and economy seams
+
+The current respawn path places players around `respawnTeamPlayer`, the central
+HQ marker. Death handling and existing HR loss are in
+`core/functions/Revive/fn_respawn.sqf` and
+`core/functions/proxy/fn_onPlayerRespawn.sqf`.
+
+City population and rebel support are stored in `A3A_townData` and consumed by
+`fn_resourceCheck_cities.sqf`. Existing economy production counts owned
+factories, but their effect is currently a fixed resource boost. Stonks should
+add an adapter rather than replace those global variables.
+
+`fn_rebuildAssets.sqf` is the delivery reference for factory logistics. It
+creates a supply crate at HQ, enables rope/logistics interaction, creates a
+task, waits for the crate to reach the target, handles destruction or movement
+failure, and then calls the appropriate rebuild function. Factory supply can
+reuse this lifecycle with a distinct task prefix and completion callback.
+
 ## Feature 1: permanent central HQ and FOB network
 
 ### Goal
@@ -319,6 +337,132 @@ be a detective/disguise symbol, not a world marker that tells enemies where the
 player is. The status should also be visible in the Stonks interaction or hint
 layer.
 
+## Feature 4: city and FOB respawn network
+
+### Goal
+
+Add a deliberate respawn network after the FOB lifecycle works. Initially,
+players can respawn at eligible cities. Active HQ/FOBs and later connected
+factory sites can become additional destinations through the same network.
+Respawn is a campaign resource decision, not a free teleport.
+
+### Respawn rules
+
+The first version should use these rules:
+
+- The server presents only valid, friendly, active destinations.
+- City respawn costs a configurable amount of HR.
+- If the faction has insufficient HR, the server may charge the selected
+  city's population instead, using a configurable population cost.
+- Population is charged atomically with the respawn request. A failed or
+  cancelled request must not consume either resource.
+- If a city's population reaches the configured death threshold, the city is
+  marked dead, removed from the city-respawn list, and receives the intended
+  campaign consequence: loss of its respawn support and the normal city-loss
+  state/notification. The integration with `destroyedSites` and `A3A_townData`
+  must be tested so it does not falsely trigger a rebuild or victory/loss
+  condition.
+- HQ remains available as the fallback central destination. FOB respawn is
+  available only while its core is active.
+
+The default values are mission parameters, not hard-coded gameplay constants.
+The initial configuration should include at least:
+
+```text
+initial HR
+HR cost per city respawn
+population cost when HR is unavailable
+city population death threshold
+remote respawn HR cost
+remote respawn resource cost
+```
+
+They should be visible in the Antistasi mission-parameter menu when creating a
+campaign and follow the existing save-lock behavior. A later admin/debug menu
+can expose live tuning, but changing values mid-campaign must be deliberate and
+server-authorized.
+
+### Implementation shape
+
+1. Add a Stonks respawn destination selector around the existing respawn flow;
+   do not create independent engine respawn markers for every city.
+2. Have the client request a destination and the server validate ownership,
+   city population, FOB state, enemy proximity, and available funds.
+3. Charge HR first for a city. If the configured fallback is enabled and HR is
+   insufficient, charge population instead. Remote destinations require the
+   configured HR plus resource cost.
+4. Store Stonks population deltas, dead-city state, and remote-respawn unlocks
+   in a versioned `STK_respawnSaveData` payload alongside `STK_fobSaveData`.
+5. On respawn, place the player at a validated position inside the destination
+   service area and clear stale disguise/captive state.
+
+The server must use one transaction function for validation and charging so two
+players cannot spend the same HR, population, or resources concurrently. The
+UI should show the destination, price, fallback price, and the consequence of
+exhausting city population before confirmation.
+
+### FOB relationship
+
+FOBs provide a safe forward respawn destination once active. Their core must be
+alive, registered, and not in a disabled/defense-failed state. The basic FOB
+feature does not require factories yet; this keeps placement, persistence,
+defense, and respawn independently testable.
+
+## Feature 5: factory supply and remote production
+
+This feature comes after the FOB system and city respawn are stable.
+
+### Goal
+
+An owned factory can request a supply mission that connects it to the rebel
+logistics network. The player gets a red supply box, transports it to HQ or an
+active FOB, and gains the configured HR/resource production and remote respawn
+capability associated with that connection.
+
+The factory mission can be requested from Petros or any active FOB laptop. It
+must choose an owned, active factory and refuse duplicate active deliveries for
+the same factory.
+
+### Mission lifecycle
+
+1. The server validates that the selected factory is rebel-owned, active, and
+   has no active supply task.
+2. It creates a namespaced task such as `STK_FACTORY_SUPPLY_<factory>` and
+   spawns a red logistics crate using the same rope/load actions and failure
+   handling as `fn_rebuildAssets.sqf`.
+3. The crate is delivered to the selected HQ/FOB service radius. It must be
+   stationary and unattached for the configured completion timer.
+4. Success records the factory connection, enables its remote output, and
+   unlocks the corresponding remote respawn destination.
+5. If the factory changes ownership or is destroyed, its connection is disabled
+   and the remote destination disappears until it is repaired and supplied
+   again.
+
+### Production model
+
+Mission-creation parameters should define separate values for:
+
+- base resource production per connected factory and interval;
+- base HR production per connected factory and interval;
+- optional factory-type multiplier;
+- remote respawn HR cost and resource cost;
+- delivery cost, cooldown, and failed-delivery refund behavior.
+
+This makes factory ownership more than the current fixed resource multiplier.
+The Stonks adapter should subscribe to the existing resource-change cycle or
+server economy tick, while preserving normal city/factory income. It must not
+apply the same bonus repeatedly on every tick.
+
+### Remote respawn rule
+
+City respawn remains the simple HR-first/population-fallback path. A connected
+factory/FOB logistics network unlocks non-city respawn, but those destinations
+use both HR and resources as configured. This makes cities the accessible
+starting network and logistics a progression system.
+
+The safer MVP destination is the receiving HQ/FOB only. Factory-site respawn
+can be added after enemy proximity and factory defense rules are proven.
+
 ## Delivery phases
 
 ### Phase 0 — design and seams
@@ -353,14 +497,30 @@ layer.
 - Verify that Petros defense and FOB defense can coexist without sharing task
   IDs or state variables.
 
-### Phase 4 — disguise MVP
+### Phase 4 — city and FOB respawn
+
+- Add mission parameters and server-side respawn destination validation.
+- Implement HR-first city charges and population fallback.
+- Implement dead-city threshold/state and save/load migration.
+- Add HQ/FOB respawn, safe placement, reconnect handling, and transaction
+  tests.
+
+### Phase 5 — factory logistics and production
+
+- Add the laptop/Petros factory selection request.
+- Reuse the supply-crate delivery lifecycle with `STK_` tasks and callbacks.
+- Add connected-factory state, HR/resource output, cooldowns, and save/load.
+- Enable remote respawn only after successful delivery and verify ownership or
+  destruction immediately disables it.
+
+### Phase 6 — disguise MVP
 
 - Add entry checks, `STK_disguised` state, status icon, and break conditions.
 - Integrate civilian clothing detection without changing item theft behavior.
 - Test interaction with existing undercover, civilians, rebel AI, enemy AI,
   FOB proximity, vehicle use, damage, and reconnects.
 
-### Phase 5 — balancing and release
+### Phase 7 — balancing and release
 
 - Run `hemtt check` and `hemtt build`.
 - Test on a disposable server and a fresh campaign.
@@ -382,6 +542,19 @@ layer.
 - FOB state survives save/load and JIP.
 - Defend Petros still works; Defend FOB is a separate working task.
 - Destroying the FOB core disables the FOB and removes it from travel.
+
+### Respawn and factory logistics
+
+- City destinations charge HR, then use the configured population fallback when
+  HR is unavailable.
+- Exhausting a city's population removes it from respawn and applies the
+  documented dead-city consequence.
+- HQ and active FOBs respawn safely and survive save/load.
+- A factory supply request creates one delivery task and cannot duplicate it.
+- A delivered factory box enables only the configured HR/resource production
+  and remote respawn destinations.
+- Factory loss, destruction, or failed delivery disables its connection without
+  corrupting city or normal Antistasi economy state.
 
 ### Teleport
 
@@ -413,3 +586,8 @@ layer.
    or only HQ/FOB/rally travel?
 7. Which exact actions count as “pointing a gun” for disguise purposes if Arma
    does not expose a reliable event for it?
+8. What are the initial default values for HR respawn cost, population fallback
+   cost, city death threshold, remote HR/resource cost, and factory HR/resource
+   output?
+9. Should factory supply connect the receiving HQ/FOB, the factory itself, or
+   both as remote respawn destinations?
