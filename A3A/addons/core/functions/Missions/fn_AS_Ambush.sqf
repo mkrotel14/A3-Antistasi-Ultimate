@@ -3,7 +3,7 @@
 //Mission: Ambush Officer
 if (!isServer && hasInterface) exitWith{};
 
-params ["_missionOrigin"];
+params ["_missionOrigin", ["_fobPos", [], [[]]]];
 
 Info("Ambush Officer mission init.");
 
@@ -49,7 +49,7 @@ if(_potentialSites isNotEqualTo []) then {
 };
 
 if (isNil "_destinationSite") exitWith {
-    ["AS"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["AS"] remoteExec ["A3A_fnc_missionRequest",2]};
     Error("Problems with finding proper delivery site, rerequesting new AS mission.");
 };
 
@@ -76,7 +76,7 @@ private _infantrySquadArray = selectRandom ([_faction, "groupsTierSquads"] call 
 
 if (isNil "_officerClass" || {isNil "_officerVehicleClass" || {isNil "_escortVehicleClass" || {isNil "_infantrySquadArray"}}}) exitWith {
     Error("Classname problems, rerequesting new AS mission.");
-    ["AS"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["AS"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 Info_4("Officer: %1, officer vehicle: %2, escort vehicle: %3, infantry squad: %4",_officerClass,_officerVehicleClass,_escortVehicleClass,str _infantrySquadArray);

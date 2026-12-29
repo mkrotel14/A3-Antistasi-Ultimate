@@ -13,6 +13,18 @@ private _index = lbCurSel _comboBox;
 private _outpostType =  lbData [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, _index];
 
 outpostType = _outpostType;
+
+if (outpostType in ["STK_FOB_STANDARD", "STK_FOB_FORTIFIED"]) exitWith {
+    private _package = ["standard", "fortified"] select (outpostType == "STK_FOB_FORTIFIED");
+    outpostCost = [_package] call STK_fnc_fobEstablishCost;
+    outpostCost params ["_moneyCost", "_hrCost"];
+    private _costText = format [localize "STR_commander_menu_establish_garrison_cost", _hrCost, _moneyCost, A3A_faction_civ get "currencySymbol"];
+    if (_package == "fortified") then {
+        _costText = format ["%1 | War Level %2+", _costText, getNumber (configFile >> "STK_Settings" >> "FOB" >> "fortifiedMinWarLevel")];
+    };
+    _costTextBox ctrlSetText _costText;
+};
+
 private _costs = 50;
 private _hr = 0;
 

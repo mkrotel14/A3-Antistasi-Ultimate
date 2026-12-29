@@ -1,6 +1,6 @@
 #include "..\..\script_component.hpp"
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 //Mission: Destroy Artillery
 if (!isServer and hasInterface) exitWith{};
@@ -68,7 +68,7 @@ _mgClass = selectRandom (_faction get "staticMGs");
 _mgCrewClass = [_faction get "unitTierStaticCrew"] call SCRT_fnc_unit_getTiered;
 
 if (isNil "_artilleryClass" || {isNil "_artilleryShellClass" || {isNil "_mgClass" || {isNil "_mgCrewClass"}}}) exitWith {
-	["DES"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["DES"] remoteExec ["A3A_fnc_missionRequest",2]};
     Error_4("Problems with faction template classes(%1, %2, %3, %4), rerequesting new destroy mission.",_artilleryClass,_artilleryShellClass,_mgClass,_mgCrewClass);
 };
 

@@ -37,6 +37,10 @@ if (_target isEqualType objNull && {unitIsUAV _target}) exitWith { // UAVs (incl
     if (GVAR(rebelStaticsScanHorizon) && {_canReport}) then { [_assignedUnits] spawn _fnc_scanHorizon }; 
 };
 
+if (isServer && {_target isEqualType objNull} && {!isNull _target} && {!isNil "A3A_externalGarrisonStaticHook"} && {
+    [_target] call A3A_externalGarrisonStaticHook
+}) exitWith {};
+
 // If position or object target, identify rebel marker
 private _marker = _target;
 if !(_target isEqualType "") then {

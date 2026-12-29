@@ -4,7 +4,7 @@
 //Mission: Steal ammo box from helicrash
 if (!isServer && hasInterface) exitWith{};
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 Info("Helicrash mission init.");
 
@@ -31,7 +31,10 @@ private _effectsAndProps = [];
 
 //choosing enemy delivery target site
 private _potentialSites = outposts + milbases + airportsX;
-_potentialSites = _potentialSites select {sidesX getVariable [_x,sideUnknown] != teamPlayer};
+_potentialSites = _potentialSites select {
+    sidesX getVariable [_x,sideUnknown] != teamPlayer &&
+    {_fobPos isEqualTo [] || {_fobPos distance2D getMarkerPos _x < distanceMission}}
+};
 private _deliverySite = getMarkerPos _markerX;
 if(_potentialSites isNotEqualTo []) then {
     //TODO: find closest enemy outposts
@@ -46,14 +49,14 @@ private _angle = random 360;
 private _countX = 0;
 private _distance = [3000, 2000] select (_difficult);
 private _posCrashOrigin = [];
-private _respawnTeamPlayerMarkerPos = getMarkerPos respawnTeamPlayer;
+private _crashRangeCentre = if (_fobPos isEqualTo []) then {getMarkerPos respawnTeamPlayer} else {_fobPos};
 while {true} do {
 	_posCrashOrigin = _missionOriginPos getPos [_distance,_angle];
-    _respawnTeamPlayerMarkerPos = getMarkerPos respawnTeamPlayer;
+    if (_fobPos isEqualTo []) then {_crashRangeCentre = getMarkerPos respawnTeamPlayer};
     private _outOfBounds = _posCrashOrigin findIf { (_x < 0) || {_x > worldSize}} != -1;
-	if (!surfaceIsWater _posCrashOrigin 
-        && _posCrashOrigin distance _respawnTeamPlayerMarkerPos < 4000 
-        && _posCrashOrigin distance _respawnTeamPlayerMarkerPos > 1000
+	if (!surfaceIsWater _posCrashOrigin
+        && _posCrashOrigin distance _crashRangeCentre < 4000
+        && _posCrashOrigin distance _crashRangeCentre > 1000
         && !_outOfBounds
     ) exitWith {};
 	_angle = _angle + 1;
@@ -62,7 +65,9 @@ while {true} do {
 		_countX = 0;
 		_distance = _distance - 500;
 	};
+    if (_fobPos isNotEqualTo [] && {_distance < 0}) exitWith {_posCrashOrigin = []};
 };
+if (_posCrashOrigin isEqualTo []) exitWith {Info("No eligible crash location near the FOB.")};
 
 // selecting classnames
 private _pilotClass = _faction get "unitPilot";
@@ -86,7 +91,7 @@ if (isNil "_pilotClass" ||
     {isNil "_infantrySquadArray"} ||
     {isNil "_specOpsArray"}) 
 exitWith {
-	["LOG"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["LOG"] remoteExec ["A3A_fnc_missionRequest",2]};
     Error("Problems with faction template, rerequesting new logistics mission.");
 };
 
@@ -98,10 +103,16 @@ private _iterations = 0;
 while {_iterations < 30} do {
     _flatPosition = [_posCrashOrigin, 0, 1000, 0, 0, 0.4] call BIS_fnc_findSafePos;
     _crashPosition = _flatPosition findEmptyPosition [0, 100, _helicopterClass];
-    if(_crashPosition distance _respawnTeamPlayerMarkerPos < 1000 && _crashPosition distance _respawnTeamPlayerMarkerPos > 4000) exitWith {};
+    if (_fobPos isNotEqualTo [] && {_crashPosition isNotEqualTo []} && {!surfaceIsWater _crashPosition} && {
+        private _range = _crashPosition distance2D _crashRangeCentre;
+        _range > 1000 && {_range < 4000}
+    }) exitWith {};
     _iterations = _iterations + 1; 
 };
 if (_crashPosition isEqualTo []) then {_crashPosition = _posCrashOrigin};
+if (_fobPos isNotEqualTo [] && {surfaceIsWater _crashPosition || {_crashPosition distance2D _fobPos <= 1000} || {_crashPosition distance2D _fobPos >= 4000}}) then {
+    _crashPosition = _posCrashOrigin;
+};
 
 Debug_1("Helicrash position has been found after %1 iterations.",str _iterations);
 Info_1("Helicrash position: %1",str _crashPosition);

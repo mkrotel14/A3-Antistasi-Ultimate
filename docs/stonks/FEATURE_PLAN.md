@@ -1,19 +1,21 @@
 # Stonks gameplay plan
 
-Status: design and code reconnaissance only. No gameplay code has been changed
-for these features yet.
+Status: the isolated [foundation](FOUNDATION.md), [personal fast travel](TRAVEL.md)
+and [first FOB with optional HQ relocation](FIRST_FOB.md) are implemented. FOB
+purchases, live War Level capacity, disbanding, movable emplacements, garrison
+management, FOB-origin missions and map travel need multiplayer verification.
+Defend FOB raids are implemented; in-engine verification is pending.
 
-This document describes how to implement the three requested Stonks features
-while keeping them isolated from Antistasi Ultimate and mergeable with future
-upstream updates.
+This document describes how to implement the requested Stonks features while
+keeping them isolated from Antistasi Ultimate and mergeable with future upstream
+updates.
 
 ## Design principles
 
 1. Stonks behavior lives in `A3A/addons/stonks/` and uses the `STK_` namespace.
 2. Existing Antistasi systems are integrated through CBA events and public
    functions wherever possible.
-3. Bazaar is an existing addon. Stonks will not copy or replace Bazaar; it will
-   expose FOB context to it through a small adapter only if required.
+3. Bazaar is an existing addon and is out of scope for Stonks FOBs. Do not modify it or add Bazaar services to FOBs.
 4. The server owns persistent FOB state, object creation, destruction, costs,
    missions, and teleport validation. Clients only request actions and render
    local UI/icons.
@@ -38,10 +40,9 @@ Relevant code:
 - `fn_missionRequest.sqf` uses Petros as the mission origin and message source.
 - `fn_saveLoop.sqf` persists the HQ position and object positions.
 
-The requested behavior should therefore leave `Synd_HQ`, Petros, and the
-original HQ objects as the permanent central HQ. The existing Move HQ action
-must be hidden, disabled, or repurposed for the central HQ rather than allowing
-Petros to become mobile again.
+Keep `Synd_HQ`, Petros, and the original HQ objects under Antistasi's regular
+HQ rules. The commander can optionally relocate HQ or carry its assets; FOBs
+do not replace HQ or require it to move.
 
 ### Commander menu and deployable actions
 
@@ -122,13 +123,13 @@ task, waits for the crate to reach the target, handles destruction or movement
 failure, and then calls the appropriate rebuild function. Factory supply can
 reuse this lifecycle with a distinct task prefix and completion callback.
 
-## Feature 1: permanent central HQ and FOB network
+## Feature 1: central HQ and FOB network
 
 ### Goal
 
 Keep Petros at the central HQ and allow the commander to deploy multiple
-forward operating bases. Each FOB should provide a local arsenal, Bazaar access,
-flag, map/laptop mission access, and travel links while remaining vulnerable to
+forward operating bases. Each FOB should provide a local arsenal, flag,
+map/laptop mission access, and travel links while remaining vulnerable to
 an explicit FOB defense mission.
 
 ### Proposed data model
@@ -159,23 +160,18 @@ legacy campaign saves.
 
 ### Deployment flow
 
-1. Commander selects `FOB` from the commander deployment menu.
-2. The client validates obvious placement rules and shows a placement marker.
-3. The server validates commander permission, resources, distance from hostile
-   zones, surface, maximum FOB count, enemy proximity, and separation from the
-   central HQ and every existing FOB.
-4. A placeable FOB kit is consumed or a deployment task is created. The kit
-   should be carried to the selected location, matching the requested physical
-   commitment instead of instant remote construction.
-5. On placement, the server creates the core building and service objects,
-   registers the FOB, creates its marker, and enables its services.
-6. The deployment task succeeds only after the core object is built and the
-   FOB is registered.
-
-The exact kit implementation should reuse the established placement flow used
-by rally points (`HR_GRG_fnc_confirmPlacement`) if that gives us a safe movable
-object. It must not silently spawn the FOB at the map click location without a
-carrying/deployment step.
+1. In the Commander Menu's **Garrison Management → Establish Outpost** dropdown,
+   the commander selects FOB Standard or FOB Fortified, presses Establish, and
+   clicks the desired position.
+2. The server validates commander permission, faction resources, hostile sites,
+   terrain, maximum FOB count, enemy proximity, and separation from HQ and
+   existing FOBs. An accepted plan gets a physical deployment crate at HQ, a
+   marker, and a task. The faction pays once.
+3. Any rebel can transport and unload the crate and trigger construction on
+   foot. The server revalidates the site and consumes the crate only after the
+   core and services are registered. Sustained hostile control of an unloaded,
+   undefended crate outside HQ confiscates it without a refund. See
+   [the deployment and confiscation rules](FIRST_FOB.md).
 
 ### FOB spacing and radius
 
@@ -195,7 +191,7 @@ setting, so repeated destruction cannot be used to create overlapping bases.
 
 `STK_fobMinimumSeparation` is separate from `STK_fobServiceRadius`. The first
 controls how far apart FOB centers must be; the second controls where the FOB's
-arsenal, Bazaar, laptop, respawn, defense, and local services are considered
+arsenal, laptop, respawn, defense, and local services are considered
 available. The default should be large enough that service circles do not
 meaningfully overlap, while remaining configurable in the mission parameters.
 
@@ -206,10 +202,8 @@ Each active FOB gets:
 - a flag and Stonks FOB marker;
 - a central destructible building/core;
 - an arsenal object linked to the same global JNA inventory as the HQ;
-- a Bazaar/red purchase object or interaction using the existing Bazaar
-  functions, with `STK_fnc_isAtServiceLocation` replacing hard-coded HQ-only
-  checks where necessary;
-- a map/mission laptop;
+
+- a mission laptop mounted to a carryable table;
 - a travel interaction to the central HQ and other active FOBs.
 
 The arsenal must be tested for shared unlocks and shared contents. We should
@@ -218,86 +212,62 @@ changes later.
 
 ### Mission laptop
 
-The existing mission generator hard-codes Petros as its origin and message
-source. The clean implementation is:
+Stonks registers the optional, server-local `A3A_missionOriginHook` in its
+post-init. `STK_fnc_requestFobMission` authenticates the sender and hands the
+server dispatcher an opaque context (`[caller, laptop, senderOwner]`) on the
+next frame. The client never supplies coordinates. The hook receives
+`[context, optionalPickupSpec]` and returns `[originATL, label, pickupATL,
+rejection]`. A normal lookup leaves `pickupATL` empty; Supply Run passes
+`[destinationMarker, crateClass]` so the hook can revalidate and find a safe
+spawn point immediately before the server places the crate.
 
-1. Add a small optional origin parameter/seam to the mission request path while
-   preserving the current Petros call signature.
-2. Let `STK_fnc_requestMissionFromFob` pass the FOB marker/position as the
-   mission origin and laptop requester.
-3. Keep Petros as the default for all existing mission requests.
-4. Reuse the existing mission types and task creation; do not duplicate every
-   mission implementation inside Stonks.
+The core seams are the optional context in `fn_missionRequest.sqf` and
+`fn_SUPP_Supplies.sqf`, explicit-position support in
+`fn_findIfNearAndHostile.sqf`, and optional positions in the few mission
+scripts that search for crash sites or otherwise reroll through Petros on
+setup failure. The existing generator selects targets for all laptop choices;
+no mission scripts are copied into Stonks. Stock requests omit the context and
+still use Petros, even when the hook is not registered. A laptop request with
+no hook is rejected, never redirected to HQ.
 
-If a clean optional parameter cannot be introduced without a core patch, the
-fallback is a Stonks adapter that selects the mission origin and calls the
-existing generator, with the unavoidable compatibility patch kept to one
-small, documented upstream file change.
+FOB origin means target-search center and rebel-side starting pickup, not a
+replacement for enemy objectives, deliveries, or existing HQ turn-ins. Bank
+jobs and rival supply salvage stay on the Petros path. Random uses the same
+FOB origin for the rolled category and may report no eligible local target.
 
 ### Defend Petros and defend FOB
 
 Defend Petros remains the existing `DEF_HQ` behavior and continues to target
 the central HQ/Petros.
 
-Each active FOB gets a separate defense mission:
-
-- target is the FOB core, not Petros;
-- task ID is namespaced, for example `STK_DEF_FOB_<id>`;
-- attack force and timeout can initially reuse the balance logic from
-  `fn_attackHQ.sqf`;
-- if the core is destroyed, the FOB becomes `destroyed`, services are disabled,
-  the marker is changed/removed, and the travel destination disappears;
-- the campaign should not automatically delete the save record, so a future
-  rebuild/recovery feature is possible;
-- destroyed FOB behavior, recovery cost, and whether its garrison is lost are
-  explicit settings rather than accidental side effects.
-
-The first version should use a single core object with a `Killed`/damage
-handler. A more elaborate multi-building FOB health model can follow later.
+Any eligible active FOB can get a separate `STK_DEF_FOB_*` task targeting its
+core. Stonks runs one raid at a time across the FOB network and does not touch
+`DEF_HQ` state, the strategic attack pools, or the core mission generator. The
+raid uses faction infantry, War Level-scaled ground and air escorts, and the
+FOB's existing destruction handlers. If the core falls, the destroyed record
+stays in the save and the site loses its services, travel marker, garrison,
+and purchased emplacements.
+Recovery is not part of this version. See [the raid defaults and LAN test
+checklist](FIRST_FOB.md#defend-fob).
 
 ### Travel network
 
-Active FOBs should be valid destinations in both fast travel and rally-style
-travel. The travel network should be represented by Stonks records rather than
-pretending every FOB is an Antistasi map location. This keeps `markersX` and
-enemy-site logic intact.
+Active FOBs can be published as destinations for personal radio travel without
+adding them to Antistasi's `markersX`. In the mode that requires a friendly
+origin, an active FOB also counts as a start point within the normal range.
+FOB placement must publish the marker after building the FOB, and withdraw it
+when the FOB is destroyed. See [the travel contract](TRAVEL.md).
 
-Rules for the first version:
+## Feature 2: personal fast travel
 
-- origin must be the HQ or an active FOB;
-- destination must be the HQ or an active FOB;
-- destination cannot be enemy-surrounded or under a forced attack;
-- the whole player's group can travel;
-- a player passenger may initiate travel if the vehicle and driver are valid;
-- a vehicle is moved once and its eligible group occupants stay together;
-- incapacitated units follow existing travel safety rules.
+The player travels alone on foot, regardless of whether squadmates are on foot
+or in vehicles elsewhere. A driver can travel with their current vehicle and
+its occupants. Passengers cannot initiate vehicle travel, and no other group
+members or vehicles move. High Command group travel remains separate.
 
-## Feature 2: passenger-friendly teleport
-
-### Goal
-
-Remove the unnecessary rule that prevents a player from starting group travel
-because another group member is in a vehicle, or because the initiating player
-is a passenger.
-
-### Implementation
-
-Create a Stonks helper with these responsibilities:
-
-1. Gather the selected group and identify every vehicle represented by its
-   members.
-2. Validate each vehicle once: alive, movable, not a boat if that remains an
-   intentional restriction, and with a valid driver or allowed player crew.
-3. Choose a safe destination for each vehicle.
-4. Move the vehicle once; do not teleport each passenger individually.
-5. Move on-foot group members normally.
-6. Preserve the existing enemy, towing, incapacitated, and AI-control checks
-   unless a separate design decision changes them.
-
-The two narrow existing restrictions to remove are the passenger rejection in
-`fn_fastTravelRadio.sqf` and the in-vehicle rejection in
-`fn_rally_travelToRallyPoint.sqf`. We should not weaken the enemy-zone checks or
-allow an AI-controlled group to bypass its current ownership rules.
+Radio travel keeps Antistasi's territorial rules. Rally travel retains its HQ
+origin and rally charges. Both paths check the traveller's own eligibility,
+enemy proximity, and landing space.
 
 ## Feature 3: civilian disguise
 
@@ -497,29 +467,29 @@ can be added after enemy proximity and factory defense rules are proven.
   FOB separation, costs, destruction behavior, disguise cooldown, and
   proximity radius.
 - Add the save/load plugin handler and a small diagnostics logger.
-- Decide exact FOB kit class, core building class, and shared arsenal/Bazaar
-  interaction classes.
+- Define the FOB core building class and shared arsenal interaction class.
 
-### Phase 1 — passenger-friendly travel
+### Phase 1 — personal fast travel
 
-- Implement the shared vehicle/group travel helper.
-- Integrate HQ/rally/FOB destinations through Stonks adapters.
-- Test passengers, drivers, multiple vehicles, AI units, incapacitated units,
-  towing, enemy proximity, and simultaneous travel requests.
+- Use the shared personal/driver travel helper for radio and rally travel.
+- Accept active FOB markers in radio travel once FOB placement publishes them.
+- Test personal travel, drivers and passengers, High Command, towing, enemy
+  proximity, and simultaneous travel requests.
 
-### Phase 2 — fixed Petros and one FOB
+### Phase 2 — optional HQ relocation and one FOB
 
-- Disable only central-HQ relocation behavior for the Stonks build.
-- Add commander-menu FOB placement and one persistent FOB record.
-- Spawn the core, flag, map, laptop, arsenal, and purchase interaction.
+- Leave the standard central-HQ relocation and asset carry actions available.
+- Use Establish Outpost to mark a standard or fortified FOB, then deliver and unload its deployment crate.
+- Spawn the core, flag, laptop with carryable table, and shared arsenal.
+- Expose travel and local garrison in the flag and the Ultimate map context menu.
 - Add save/load and restart validation.
 
 ### Phase 3 — FOB defense and network
 
 - Add FOB defense tasks and core destruction handling.
-- Add multiple FOBs, marker management, active/destroyed state, and HQ/FOB
-  travel.
-- Add mission laptop requests with FOB origin.
+- Allow multiple FOBs up to current War Level (max 10), with independent marker, travel and garrison state.
+- Support disbanding to release capacity and location, and repositioning AA/AT.
+- Use FOB origin for laptop mission targeting and Supply Run crate spawn; leave existing HQ turn-ins intact.
 - Verify that Petros defense and FOB defense can coexist without sharing task
   IDs or state variables.
 
@@ -559,13 +529,12 @@ can be added after enemy proximity and factory defense rules are proven.
 
 ### FOBs
 
-- Petros remains at the central HQ and is never required to travel with the
-  group.
-- A commander can deploy multiple FOBs by carrying/placing the approved kit.
+- Petros remains part of central HQ. Relocating it is optional and does not move an active FOB.
+- Only the commander can buy and mark an approved FOB site; any rebel can deliver the crate and establish it.
 - FOB placement rejects overlap with HQ and existing active/deploying FOBs
   using the configured minimum separation radius.
 - Each FOB has an independent service radius and defense core.
-- The FOB has working arsenal, purchase, map/laptop, flag, and travel services.
+- The FOB has working arsenal, map/laptop, flag, and travel services.
 - Arsenal contents/unlocks are shared exactly as designed and do not duplicate
   or reset on FOB creation.
 - FOB state survives save/load and JIP.
@@ -587,8 +556,8 @@ can be added after enemy proximity and factory defense rules are proven.
 
 ### Teleport
 
-- A passenger can initiate group travel when the vehicle is valid.
-- A vehicle with multiple group members moves once with its occupants intact.
+- An on-foot player can travel alone while squadmates remain in vehicles elsewhere.
+- Only the driver can initiate vehicle travel, and the vehicle moves once with its occupants intact.
 - Existing enemy and safety restrictions still apply.
 
 ### Disguise
@@ -601,18 +570,16 @@ can be added after enemy proximity and factory defense rules are proven.
 
 ## Open decisions before implementation
 
-1. What object should be the FOB kit and what building should be its destructible
-   core?
+1. Resolved: use map-based establishment without a kit, with a destructible FOB core.
 2. Should there be a hard FOB limit, and what are the money/human-resource
    costs?
 3. When a FOB is destroyed, can it be rebuilt at the same location, or is the
    save record permanently lost?
-4. Should missions requested from a FOB target near that FOB, or should some
-   mission types remain globally centered on the central HQ?
-5. Should FOB purchase access use Bazaar's shared stock and war chest exactly,
-   or should FOB purchases be limited by proximity/ownership rules?
-6. Should passenger-friendly travel apply to every existing fast-travel route,
-   or only HQ/FOB/rally travel?
+4. Resolved: laptop requests use the requesting FOB as their origin. HQ-only
+   jobs stay with Petros, and HQ turn-ins keep their original destination.
+5. Resolved: Bazaar is unchanged and is not a FOB service.
+6. Resolved: personal travel applies to radio and rally routes, with no changes
+   to the selected High Command group movement path.
 7. Which exact actions count as “pointing a gun” for disguise purposes if Arma
    does not expose a reliable event for it?
 8. What are the initial default values for HR respawn cost, population fallback

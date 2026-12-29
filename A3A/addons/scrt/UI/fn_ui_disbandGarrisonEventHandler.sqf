@@ -8,7 +8,27 @@ if(_mode == "ADD") then {
             playSound "readoutClick";
 
             private _site = [markersX, _pos] call BIS_fnc_nearestPosition;
-            if (getMarkerPos _site distance _pos > 50) exitWith {
+            private _positionX = getMarkerPos _site;
+            private _siteDistance = _positionX distance _pos;
+
+            private _fobId = "";
+            if (!isNil "A3A_ultimate_garrison_manager_fnc_STK_requestFobAction") then {
+                private _fobDistance = _siteDistance;
+                private _sites = (missionNamespace getVariable ["STK_fobClientState", [[], []]]) # 0;
+                {
+                    _x params ["_id", "_position"];
+                    private _distance = _position distance _pos;
+                    if (_distance <= 50 && {_distance < _fobDistance}) then {
+                        _fobId = _id;
+                        _fobDistance = _distance;
+                    };
+                } forEach _sites;
+            };
+            if (_fobId != "") exitWith {
+                [_fobId, "disband", findDisplay 12] spawn A3A_ultimate_garrison_manager_fnc_STK_requestFobAction;
+            };
+
+            if (_siteDistance > 50) exitWith {
                 [
                     localize "STR_notifiers_fail_type",
                     localize "STR_notifiers_disband_header",  

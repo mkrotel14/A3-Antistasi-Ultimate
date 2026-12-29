@@ -38,15 +38,33 @@ private _moneyDelta = 0;
 private _hrDelta = 0;
 private _garrison = garrison getVariable _location;
 private _garrisonLimit = [_location] call A3A_fnc_getGarrisonLimit;
+private _external = _location in (missionNamespace getVariable ["A3A_externalGarrisonLocations", []]);
 
 try {
     if !assert(!isNil "_garrison") throw "No garrison for location";
 
+    private _original = +_garrison;
     _garrison = +_garrison;
+    if (_external) then {
+        if (!isRemoteExecuted || {isRemoteExecutedJIP} || {!isPlayer theBoss} || {owner theBoss != remoteExecutedOwner} ||
+            {side group theBoss != teamPlayer} || {!alive theBoss} || {theBoss getVariable ["incapacitated", false]} || {lifeState theBoss == "INCAPACITATED"}) then {
+            throw "Only the conscious commander can change this garrison";
+        };
+        if (!(missionNamespace getVariable ["STK_fobSupportWritable", false]) || {! (missionNamespace getVariable ["STK_fobSaveWritable", false])} ||
+            {sidesX getVariable [_location, sideUnknown] != teamPlayer} || {[markerPos _location] call A3A_fnc_enemyNearCheck}) then {
+            throw "This FOB is unavailable for recruitment";
+        };
+    };
 
     _struct apply {
         private _unitType = _x;
         private _unitDelta = _y;
+        if (_external && {!(_unitType in ["unitSL", "unitMedic", "unitSniper", "unitRifle", "unitGL", "unitMG", "unitLAT", "unitAA", "unitAT", "unitCrew", "unitExp", "unitEng"]) || {
+            !(_unitDelta isEqualType 0) || {!finite _unitDelta} || {_unitDelta != floor _unitDelta} || {abs _unitDelta > 500}
+        }}) then {throw "Invalid garrison recruitment order"};
+        if (_external && {_unitType == "unitCrew"} && {_unitDelta > 0} && {
+            (A3A_faction_reb getOrDefault ["staticMortars", []]) isEqualTo []
+        }) then {throw "Your faction has no mortar for this crew"};
         private _unitName = A3A_faction_reb get _unitType;
         private _unitPrice = server getVariable _unitName;
 
@@ -56,7 +74,7 @@ try {
         TRACE_3(QFUNC(recruitUnits),_unitType,_unitDelta,_unitPrice);
 
         if (_unitDelta > 0) then {
-            if ((count _garrison + _unitDelta) > _garrisonLimit) throw format["Garrison limit exceeded for location ""%1""; limit=%2", _location, _garrisonLimit];
+            if (!_external && {(count _garrison + _unitDelta) > _garrisonLimit}) throw format["Garrison limit exceeded for location ""%1""; limit=%2", _location, _garrisonLimit];
             for "_i" from 1 to _unitDelta do {
                 _garrison pushBack _unitName;
             };
@@ -65,6 +83,7 @@ try {
         if (_unitDelta < 0) then {
             for "_i" from 1 to abs(_unitDelta) do {
                 private _index = _garrison find _unitName;
+                if (_external && {_index < 0}) then {throw "The garrison changed; reopen it and try again"};
                 if assert(_index >= 0) then {
                     _garrison deleteAt _index;
                 };
@@ -75,6 +94,7 @@ try {
         ADD(_hrDelta,_unitDelta);
     };
 
+    if (_external && {_garrisonLimit >= 0} && {count _garrison > (_garrisonLimit max count _original)}) then {throw "Garrison limit exceeded"};
     private _hrAvail = server getVariable "hr";
     private _moneyAvail = server getVariable "resourcesFIA";
 
@@ -92,10 +112,23 @@ try {
 
     if (_messages isNotEqualTo []) throw format["Recruitment failed: %1", _messages joinString ", "];
 
-    [-_hrDelta, -_moneyDelta] call A3A_fnc_resourcesFIA;
-    garrison setVariable[_location, _garrison, true];
-
-    [_location] call A3A_fnc_mrkUpdate;
+    if (_external) then {
+        private _committed = false;
+        isNil {
+            if (!resourcesIsChanging && {!garrisonIsChanging} && {sidesX getVariable [_location, sideUnknown] == teamPlayer} &&
+                {(garrison getVariable [_location, []]) isEqualTo _original} &&
+                {(server getVariable ["hr", 0]) >= _hrDelta} && {(server getVariable ["resourcesFIA", 0]) >= _moneyDelta}) then {
+                [-_hrDelta, -_moneyDelta] call A3A_fnc_resourcesFIA;
+                garrison setVariable [_location, _garrison, true];
+                _committed = true;
+            };
+        };
+        if (!_committed) then {throw "Roster or faction funds changed; try again"};
+    } else {
+        [-_hrDelta, -_moneyDelta] call A3A_fnc_resourcesFIA;
+        garrison setVariable[_location, _garrison, true];
+        [_location] call A3A_fnc_mrkUpdate;
+    };
 
     // Despawn if active garrison, then automatically respawn
 	if (spawner getVariable _location isNotEqualTo 2) then {

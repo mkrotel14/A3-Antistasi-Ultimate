@@ -9,6 +9,7 @@ Parameters:
 
 Optional:
     0: _location - optional location to preselect <STRING>
+    1: _STK_isFob - open the selected Stonks FOB without loading strategic sites <BOOL>
 
 Example:
     (begin example)
@@ -27,6 +28,9 @@ Author:
 TRACE_1(QFUNC(openManager),_this);
 
 _this spawn {
+    params [["_location", "", [""]], ["_STK_isFob", false, [true]]];
+    if (_STK_isFob && {!isNull (uiNamespace getVariable [QGVAR(display), displayNull])}) exitWith {};
+
     private _inUsePlayer = missionNamespace getVariable QGVAR(agmInUse);
 
     private _canOpen = try {
@@ -78,31 +82,18 @@ _this spawn {
 
     waitUntil { !isNull findDisplay 12 };
 
-    private _location = param[0, nil, [""]];
-    missionNamespace setVariable[QGVAR(preselectedLocation), RETNIL(_location)];
-    LOG_1("Preselected location: %1",RETNIL(_location));
+    missionNamespace setVariable[QGVAR(preselectedLocation), if (_location == "") then { nil } else { _location }];
+    LOG_1("Preselected location: %1",_location);
 
     [{ player selectDiarySubject "Map" }] call CBA_fnc_execNextFrame;
 
     private _display = findDisplay 12 createDisplay QGVAR(RscDisplayEmpty);
+    if (_STK_isFob) then { _display setVariable["STK_fobGarrisonId", _location] };
     private _config = configFile >> QPREFIX >> QSUBADDON >> "Dialog";
     private _control = [_config, _display] call ESFUNC(ultimate,ui_builder,buildUI);
 
-#ifdef __EVIL_BITCH_MONSTER_OF_DEATH__
     _control ctrlSetFade 0;
     _control ctrlCommit 0;
-#else
-    private _position = ctrlPosition _control;
-    _control ctrlSetPositionY(safeZoneY + safeZoneH);
-    _control ctrlCommit 0;
-
-    [{
-        params["_control","_py"];
-        _control ctrlSetFade 0;
-        _control ctrlSetPositionY _py;
-        _control ctrlCommit 0.25;
-    }, [_control, _position select 1]] call CBA_fnc_execNextFrame;
-#endif
 
     nil;
 };

@@ -298,7 +298,7 @@ staticsToSave select {
 
 // Bring out your dead. Ignore vehicles not near friendly markers.
 _arrayEst = _arrayEst select {
-	(alive _x) && { [_x] call A3A_fnc_isWithinNearestFriendlyMarker };
+	(alive _x) && {!(_x getVariable ["A3A_excludeVehicleSave", false])} && { [_x] call A3A_fnc_isWithinNearestFriendlyMarker };
 };
 
 // Push buildings to save; ignore dead or outside friendly markers.

@@ -1,6 +1,6 @@
 #include "..\..\script_component.hpp"
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 //Mission: Assassinate a traitor
 if (!isServer and hasInterface) exitWith{};
@@ -38,7 +38,7 @@ private _groupTraitor = createGroup Occupants;
 private _arrayAirports = airportsX select {sidesX getVariable [_x,sideUnknown] == Occupants};
 
 if (_arrayAirports isEqualTo []) exitWith {
-	["AS"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["AS"] remoteExec ["A3A_fnc_missionRequest",2]};
     Info("No airport left, rerolling another AS mission.");
 };
 

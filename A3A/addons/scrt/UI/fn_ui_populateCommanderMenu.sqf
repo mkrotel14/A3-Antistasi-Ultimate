@@ -157,6 +157,13 @@ if (napalmEnabled) then {
 	};
 };
 
+if (!isNil 'STK_fnc_requestOrbitalSupport') then {
+	private _comboBox = _display displayCtrl A3A_IDC_COMMANDER_MENU_SUPPORT_TYPE_COMBOBOX;
+	private _index = _comboBox lbAdd "Orbital Drop";
+	_comboBox lbSetData [_index, "STK_ORBITAL"];
+	_comboBox lbSetTooltip [_index, "Click the map once to set the landing point."];
+};
+
 lbSetCurSel [A3A_IDC_COMMANDER_MENU_SUPPORT_TYPE_COMBOBOX, 0];
 
 //Create Outpost Combobox 
@@ -170,6 +177,15 @@ lbAdd [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, localize "STR_commander_me
 lbSetData [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, 3, "AA"];
 lbAdd [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, localize "STR_commander_menu_ate_title"];
 lbSetData [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, 4, "AT"];
+
+if (!isNil 'STK_fnc_fobEstablishCost') then {
+	private _comboBox = _display displayCtrl A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX;
+	{
+		_x params ["_label", "_type"];
+		private _index = _comboBox lbAdd _label;
+		_comboBox lbSetData [_index, _type];
+	} forEach [["FOB Standard", "STK_FOB_STANDARD"], ["FOB Fortified", "STK_FOB_FORTIFIED"]];
+};
 
 lbSetCurSel [A3A_IDC_COMMANDER_MENU_GARRISON_TYPE_COMBOBOX, 0];
 
@@ -229,8 +245,13 @@ if (player distance2D (getMarkerPos "Synd_HQ") > 50) then {
     ctrlShow [A3A_IDC_MENU_SAVE_GAME_BUTTON, false];
 };
 
-if (!("outpostTask" in A3A_activeTasks)) then {
-	ctrlShow [A3A_IDC_COMMANDER_MENU_GARRISON_CANCEL_TASK_BUTTON, false];
+private _hasOutpostTask = "outpostTask" in A3A_activeTasks;
+private _hasFobPlan = missionNamespace getVariable ["STK_fobPlanActive", false];
+private _cancelButton = _display displayCtrl A3A_IDC_COMMANDER_MENU_GARRISON_CANCEL_TASK_BUTTON;
+_cancelButton ctrlShow (_hasOutpostTask || _hasFobPlan);
+_cancelButton ctrlEnable (_hasOutpostTask || _hasFobPlan);
+if (!_hasOutpostTask && {_hasFobPlan}) then {
+	_cancelButton ctrlSetText "Cancel FOB Plan";
 };
 
 [] call SCRT_fnc_ui_updateSupportMenu;

@@ -3,7 +3,7 @@
 //Mission: Rescue Rebel Informer
 if (!isServer and hasInterface) exitWith{};
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 Info("Rescue Rebel Informer task initialization started, marker: %1.");
 
@@ -73,14 +73,14 @@ private _buildings = _positionX nearObjects ["house",_size];
 
 if (isNil "_buildings" || {count _buildings < 0}) exitWith {
     Error("Problems with city buildings, rerequesting new rescue mission.");
-    ["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 private _capableBuildings = _buildings select {([_x] call BIS_fnc_buildingPositions) isNotEqualTo [] && {!(isObjectHidden _x)}};
 
 if (isNil "_capableBuildings" || {count _capableBuildings < 0}) exitWith {
     Error("Problems with city buildings, rerequesting new rescue mission.");
-    ["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 private _informerBuilding = selectRandom _capableBuildings;
@@ -269,7 +269,7 @@ deleteMarkerLocal _marker2;
 
 if (_earlyEscape) exitWith {
     Error("Problems with road positions, rerequesting new rescue mission.");
-    ["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 Info("Roadblocks have spawned.");

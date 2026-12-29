@@ -129,7 +129,8 @@ if (_attachTooltip) then {
         private _originalMarker = _hoveredMarker;
         if ((_originalMarker find "Dum") == 0) then { _originalMarker = _originalMarker select [3, (count _originalMarker) - 3]; };
 
-        if ([_originalMarker] call A3U_fnc_isMarkerHidden) exitWith {
+        private _staleFob = (_display getVariable ["STK_tipIsFob", false]) && {!(_originalMarker in (call STK_fnc_getFobTravelMarkers))};
+        if (_staleFob || {[_originalMarker] call A3U_fnc_isMarkerHidden}) exitWith {
             _display setVariable ["A3U_tipLastMrk", ""];
             _display setVariable ["A3U_tipHoverScreen", []];
         };

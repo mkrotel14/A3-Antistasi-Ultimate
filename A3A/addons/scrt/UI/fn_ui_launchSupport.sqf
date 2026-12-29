@@ -7,6 +7,22 @@ if(!isNil "supportCooldown" && {supportCooldown}) exitWith {
 	] spawn SCRT_fnc_ui_showMessage;
 };
 
+if (supportType isEqualTo "STK_ORBITAL") exitWith {
+    if (isNil 'STK_fnc_requestOrbitalSupport') exitWith {};
+    if (isNil "supportMarkerOrigin" || {supportMarkerOrigin != "STK_OrbitalLanding"}) exitWith {
+        [
+            localize "STR_notifiers_fail_type",
+            "Orbital Drop",
+            parseText "Click the map to set the landing point.",
+            30
+        ] spawn SCRT_fnc_ui_showMessage;
+    };
+
+    private _positionATL = getMarkerPos [supportMarkerOrigin, true];
+    [player, _positionATL] remoteExecCall ['STK_fnc_requestOrbitalSupport', 2];
+    [] call SCRT_fnc_ui_clearSupport;
+};
+
 if (supportType in ["NAPALM", "HE", "CLUSTER", "CHEMICAL"] && bombRuns < 1) exitWith {
     [
 		localize "STR_notifiers_fail_type",

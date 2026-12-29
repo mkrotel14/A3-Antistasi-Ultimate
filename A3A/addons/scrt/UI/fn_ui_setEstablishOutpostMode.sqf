@@ -1,3 +1,13 @@
+private _isFob = outpostType in ["STK_FOB_STANDARD", "STK_FOB_FORTIFIED"];
+if (_isFob) then {
+    [] call SCRT_fnc_ui_setOutpostCost;
+};
+
+private _fortifiedLevel = getNumber (configFile >> "STK_Settings" >> "FOB" >> "fortifiedMinWarLevel");
+if (outpostType == "STK_FOB_FORTIFIED" && {tierWar < _fortifiedLevel}) exitWith {
+    ["Establish Outpost", format ["A fortified FOB requires War Level %1.", _fortifiedLevel]] call SCRT_fnc_misc_deniedHint;
+};
+
 private _moneyCost = outpostCost select 0;
 private _hrCost = outpostCost select 1;
 
@@ -13,7 +23,7 @@ if ((_resourcesFIA < _moneyCost) or {_hrFIA < _hrCost}) exitWith {
     ] spawn SCRT_fnc_ui_showMessage;
 };
 
-if ("outpostTask" in A3A_activeTasks) exitWith {
+if (!_isFob && {"outpostTask" in A3A_activeTasks}) exitWith {
     [
         localize "STR_notifiers_fail_type",
         localize "STR_notifiers_trader_establish_outpost_header",  
@@ -22,7 +32,7 @@ if ("outpostTask" in A3A_activeTasks) exitWith {
     ] spawn SCRT_fnc_ui_showMessage;
 };
 
-if (!([player] call A3A_fnc_hasRadio)) exitWith {
+if (!_isFob && {!([player] call A3A_fnc_hasRadio)}) exitWith {
     [
         localize "STR_notifiers_fail_type",
         localize "STR_notifiers_trader_establish_outpost_header",  
@@ -58,6 +68,6 @@ if (outpostType in ["AA", "AT"] && {tierWar < 4}) exitWith {
 [
     localize "STR_notifiers_info_type",
     localize "STR_notifiers_trader_establish_outpost_header",  
-    parseText (localize "STR_notifiers_establish_success"), 
+    parseText (if (_isFob) then {"Click a location to buy a deployment crate at HQ and mark the FOB site. Any rebel can deliver and unload the crate to build the FOB."} else {localize "STR_notifiers_establish_success"}),
     60
 ] spawn SCRT_fnc_ui_showMessage;

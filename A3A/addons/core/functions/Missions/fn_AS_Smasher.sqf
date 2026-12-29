@@ -1,6 +1,6 @@
 #include "..\..\script_component.hpp"
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 //Mission: Assassinate a smasher (zombie modset)
 if (!isServer and hasInterface) exitWith {};
@@ -14,13 +14,13 @@ private _faction = Faction(_sideX);
 private _civNonHuman = Faction(civilian) getOrDefault ["attributeCivNonHuman", false];
 
 if !(_civNonHuman) exitWith {
-	["AS"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["AS"] remoteExec ["A3A_fnc_missionRequest",2]};
     Info("Current civ faction is not non-human. Rerolling");
 };
 
 private _hasZAC = ["WBK_ZombieCreatures"] call A3U_fnc_hasAddon;
 if (_hasZAC isEqualTo false) exitWith {
-	["AS"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["AS"] remoteExec ["A3A_fnc_missionRequest",2]};
     Info("WBK Z&C is not present. Rerolling");
 };
 

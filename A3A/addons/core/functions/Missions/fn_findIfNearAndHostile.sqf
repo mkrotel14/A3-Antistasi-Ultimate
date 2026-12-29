@@ -9,7 +9,7 @@
     
     Params:
         _markers <Array> <Default: []>
-        _unit <Unit/Object> <Default: ObjNull>
+        _unit <Unit/Object or position array> <Default: ObjNull>
         _createList <Bool> <Default: true>
     
     Usage:
@@ -25,9 +25,17 @@ params [
     ["_createList", true]
 ];
 
-private _referencePos = getPosWorld _unit;
-private _nearestMarkers = [allMapMarkers, _referencePos] call BIS_fnc_nearestPosition;
-_markers = _markers select {((getMarkerPos _x distance2D getMarkerPos _nearestMarkers) < distanceMission) && (sidesX getVariable [_x,sideUnknown] != teamPlayer)};
+private _explicitPos = _unit isEqualType [];
+private _referencePos = if (_explicitPos) then {_unit} else {getPosWorld _unit};
+private _rangeCentre = if (_explicitPos) then {_referencePos} else {
+	getMarkerPos ([allMapMarkers, _referencePos] call BIS_fnc_nearestPosition)
+};
+_markers = _markers select {
+    private _side = sidesX getVariable [_x, sideUnknown];
+    (getMarkerPos _x distance2D _rangeCentre < distanceMission) && {_side != teamPlayer} && {
+        !_explicitPos || {_side != sideUnknown && {!(_x in destroyedSites)} && {markerShape _x != ""}}
+    }
+};
 _markers = [_markers,[],{_referencePos distanceSqr getMarkerPos _x},"ASCEND"] call BIS_fnc_sortBy;
 
 if (!_createList && {_markers isNotEqualTo []}) exitWith {

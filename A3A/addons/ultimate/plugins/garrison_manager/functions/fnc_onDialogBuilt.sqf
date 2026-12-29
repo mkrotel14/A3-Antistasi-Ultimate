@@ -33,6 +33,7 @@ if !assert(!isNull _control) exitWith {};
 private _display = uiNamespace getVariable QGVAR(display);
 _display setVariable[QGVAR(rootControl), _control];
 
+
 private _filters = _display getVariable QGVAR(filters);
 private _filtersToChecksMap = createHashMapFromArray[
     [FILTER_AT_CAPACITY, ["ChecksHideFull"]],

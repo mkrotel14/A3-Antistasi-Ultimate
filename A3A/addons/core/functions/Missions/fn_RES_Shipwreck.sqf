@@ -3,7 +3,7 @@
 //Mission: Rescue the smugglers
 if (!isServer and hasInterface) exitWith{};
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 Info("Shipwreck mission init.");
 private _effects = [];
@@ -34,7 +34,7 @@ private _shorePosition = [
 
 if (_shorePosition isEqualTo [0,0,0]) exitWith {
     Error("Problems with shore position, rerequesting new rescue mission.");
-    ["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 private _shoreMarker = createMarkerLocal ["ShoreMarker", _shorePosition];
@@ -85,7 +85,7 @@ if (!(surfaceIsWater _shipPosition) || {_outOfBounds}) then {
 if (_shipPosition isEqualTo [0,0,0]) exitWith {
     Error("Problems with ship position, rerequesting new rescue mission.");
     deleteVehicle _ship;
-    ["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 
@@ -168,7 +168,7 @@ private _infantrySquadArray = [
 
 if (isNil "_infantrySquadArray" || {isNil "_boatClass"} || {isNil "_officerClass"} || {isNil "_truckClass"}) exitWith {
     Error("Problems with unit templates, rerequesting new rescue mission.");
-	["RES"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["RES"] remoteExec ["A3A_fnc_missionRequest",2]};
 };
 
 private _searchBoatPosition = [

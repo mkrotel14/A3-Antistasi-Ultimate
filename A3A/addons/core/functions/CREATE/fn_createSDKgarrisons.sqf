@@ -1,7 +1,8 @@
 if (!isServer and hasInterface) exitWith{};
 #include "..\..\script_component.hpp"
 
-params ["_markerX"];
+params ["_markerX", ["_externalLayout", [], [[]]]];
+private _external = _externalLayout isNotEqualTo [];
 
 private ["_vehiclesX","_groups","_soldiers","_positionX","_staticsX","_garrison"];
 
@@ -13,7 +14,7 @@ _positionX = getMarkerPos (_markerX);
 
 private _civNonHuman = Faction(civilian) getOrDefault ["attributeCivNonHuman", false];
 
-if (_markerX != "Synd_HQ" && {!(_markerX in milAdministrationsX)}) then {  ///maaaaaaybe we should save vehicles near ANY friendly marker?
+if (!_external && {_markerX != "Synd_HQ"} && {!(_markerX in milAdministrationsX)}) then {  ///maaaaaaybe we should save vehicles near ANY friendly marker?
 	if (!(_markerX in citiesX)) then {
 		private _veh = nil;
 		private _spawnParameter = [_markerX, "flag"] call A3A_fnc_findSpawnPosition;
@@ -43,10 +44,16 @@ if (_markerX != "Synd_HQ" && {!(_markerX in milAdministrationsX)}) then {  ///ma
 	};
 };
 
-private _size = [_markerX] call A3A_fnc_sizeMarker;
-private _staticsX = staticsToSave select {_x distance2D _positionX < _size};
+private _size = if (_external) then {_externalLayout # 0} else {[_markerX] call A3A_fnc_sizeMarker};
+private _staticsX = staticsToSave;
+if (_external) then {
+    _staticsX = _staticsX arrayIntersect _staticsX;
+    {_staticsX pushBackUnique _x} forEach (_externalLayout # 2);
+    _staticsX = _staticsX select {alive _x && {_x isKindOf "StaticWeapon"} && {isNull attachedTo _x} && {isNull ropeAttachedTo _x} && {_x getVariable ["ownerSide", teamPlayer] == teamPlayer}};
+};
+_staticsX = _staticsX select {_x distance2D _positionX < _size};
 
-_positionX = [_markerX] call A3A_fnc_findAiSpawnPosition;
+_positionX = if (_external) then {_externalLayout # 1} else {[_markerX] call A3A_fnc_findAiSpawnPosition};
 
 private _garrison = [];
 _garrison = _garrison + (garrison getVariable [_markerX,[]]);
@@ -70,22 +77,27 @@ if (_typeCrew in _garrison) then {
 		_unit assignAsGunner _veh;
 		_unit moveInGunner _veh;
 		[_veh, teamPlayer] call A3A_fnc_AIVEHinit;
+		if (_external) then {
+			_veh setVariable ["A3A_excludeVehicleSave", true];
+			[_unit, _markerX] call A3A_fnc_FIAinitBases;
+		};
 		_soldiers pushBack _unit;
 	} forEach (_garrison select {_x == _typeCrew});
-	_garrison deleteAt (_garrison find _typeCrew);
+	if (_external) then {_garrison = _garrison - [_typeCrew]} else {_garrison deleteAt (_garrison find _typeCrew)};
 };
 
 // Move riflemen into saved static weapons in area
 {
     private _veh = _x; // Rename to avoid variable shadowing
     if !(isNil {_veh getVariable "lockedForAI"}) then { continue };
+    if (_external && {spawner getVariable _markerX == 2}) exitWith {};
     if (!(isNull attachedTo _veh) && {_veh in (attachedTo _veh getVariable ["ace_cargo_loaded", []])}) then { continue };
 
     // Get all available crew positions
     private _crewPositions = [];
-    
+
     // Check gunner position
-    if (isNull gunner _veh) then {
+    if (isNull gunner _veh && {!_external || {(_veh emptyPositions "Gunner") > 0}}) then {
         _crewPositions pushBack ["Gunner", []];
     };
     
@@ -100,7 +112,7 @@ if (_typeCrew in _garrison) then {
 
     // Process each position
     {
-        if (_garrison isEqualTo []) exitWith {};
+        if (_garrison isEqualTo [] || {_external && {spawner getVariable _markerX == 2}}) exitWith {};
         _x params ["_role", "_turretPath"];
         
         // Find rifleman in garrison
@@ -131,6 +143,7 @@ if (_typeCrew in _garrison) then {
         };
         
         // Initialize and track unit
+        if (_external && {objectParent _unit != _veh}) then { deleteVehicle _unit; continue };
         [_unit,_markerX] call A3A_fnc_FIAinitBases;
         _soldiers pushBack _unit;
         _garrison deleteAt _index;
@@ -166,6 +179,7 @@ while {(spawner getVariable _markerX != 2) and (_countUnits < _totalUnits)} do {
 };
 
 for "_i" from 0 to (count _groups) - 1 do {
+	if (_external && {spawner getVariable _markerX == 2}) exitWith {};
 	_groupX = _groups select _i;
 	if (_i == 0) then {
 		private _garrisonGroup = [_groupX, getMarkerPos _markerX, _size] call A3A_fnc_patrolGroupGarrison;
@@ -177,7 +191,7 @@ for "_i" from 0 to (count _groups) - 1 do {
 	};
 };
 
-[CBA_EVENT_SERVER_SPAWN_LOCATION, [_markerX, "RebelOutpost", true]] call FUNCMAIN(triggerLocalEvent);
+if (!_external) then {[CBA_EVENT_SERVER_SPAWN_LOCATION, [_markerX, "RebelOutpost", true]] call FUNCMAIN(triggerLocalEvent)};
 
 waitUntil {sleep 1; (spawner getVariable _markerX == 2)};
 
@@ -188,8 +202,8 @@ deleteVehicle _civs;
 deleteGroup _groupStatics;
 deleteGroup _groupMortars;
 
-{if (!(_x in staticsToSave)) then {deleteVehicle _x}} forEach _vehiclesX;
+{if (_external || {!(_x in staticsToSave)}) then {deleteVehicle _x}} forEach _vehiclesX;
 
-[CBA_EVENT_SERVER_SPAWN_LOCATION, [_markerX, "RebelOutpost", false]] call FUNCMAIN(triggerLocalEvent);
+if (!_external) then {[CBA_EVENT_SERVER_SPAWN_LOCATION, [_markerX, "RebelOutpost", false]] call FUNCMAIN(triggerLocalEvent)};
 
 nil;

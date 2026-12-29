@@ -14,7 +14,7 @@ if (!isServer and hasInterface) exitWith{};
 private _missionOrigin = _this select 0;
 #include "..\..\script_component.hpp"
 
-params ["_missionOrigin"];
+params ["_missionOrigin", ["_fobPos", [], [[]]]];
 
 //Mission: Destroy the helicopter
 if (!isServer and hasInterface) exitWith{};
@@ -34,20 +34,23 @@ private _posCrashOrigin = [];
 while {true} do {
     _posCrashOrigin = _missionOriginPos getPos [_dist,_ang];
     private _notOutOfBounds = (_posCrashOrigin select [0,2]) findIf { (_x < 0 + 1000) || (_x > worldSize -1000)} isEqualTo -1; //1k grace for refinement search later
-    if ((!surfaceIsWater _posCrashOrigin) and (_posCrashOrigin distance (getMarkerPos respawnTeamPlayer) < 4000) and (_posCrashOrigin distance (getMarkerPos respawnTeamPlayer) > 1000) and _notOutOfBounds) exitWith {};
+    private _rangeCentre = if (_fobPos isEqualTo []) then {getMarkerPos respawnTeamPlayer} else {_fobPos};
+    if ((!surfaceIsWater _posCrashOrigin) and (_posCrashOrigin distance _rangeCentre < 4000) and (_posCrashOrigin distance _rangeCentre > 1000) and _notOutOfBounds) exitWith {};
     _ang = _ang + 1;
     _countX = _countX + 1;
     if (_countX > 360) then {
         _countX = 0;
         _dist = _dist - 500;
     };
+    if (_fobPos isNotEqualTo [] && {_dist < 0}) exitWith {_posCrashOrigin = []};
 };
+if (_posCrashOrigin isEqualTo []) exitWith {Info("No eligible crash location near the FOB.")};
 
 // selecting Aircraft
 private _heliPool = (_faction get "vehiclesHelisLight") + (_faction get "vehiclesHelisTransport") + (_faction get "vehiclesHelisAttack") + (_faction get "vehiclesHelisLightAttack");
 private _typeVehH = selectRandom (_heliPool select {_x isKindOf "Helicopter"});
 if (isNil "_typeVehH") exitWith {
-    ["DES"] remoteExecCall ["A3A_fnc_missionRequest",2];
+    if (_fobPos isEqualTo []) then {["DES"] remoteExecCall ["A3A_fnc_missionRequest",2]};
     Error("No aircrafts in arrays vehiclesHelisLight, vehiclesHelisTransport or vehiclesHelisAttack. Reselecting DES mission");
 };
 private _isAttackHeli = _typeVehH in ((_faction get "vehiclesHelisAttack") + (_faction get "vehiclesHelisLightAttack"));
@@ -56,6 +59,9 @@ private _isAttackHeli = _typeVehH in ((_faction get "vehiclesHelisAttack") + (_f
 private _flatPos = [_posCrashOrigin, 0, 1000, 0, 0, 0.1] call BIS_fnc_findSafePos;
 private _posCrash = _flatPos findEmptyPosition [0,100,_typeVehH];
 if (_posCrash isEqualTo []) then {_posCrash = _posCrashOrigin};//if no pos use _posCrashOrigin
+if (_fobPos isNotEqualTo [] && {surfaceIsWater _posCrash || {_posCrash distance2D _fobPos <= 1000} || {_posCrash distance2D _fobPos >= 4000}}) then {
+    _posCrash = _posCrashOrigin;
+};
 {[_x,true] remoteExec ["hideObjectGlobal",2]} forEach (nearestTerrainObjects [_posCrash,["tree","bush", "ROCKS"],50]);
 Debug_2("Crash Location: %1, Aircraft: %2",_posCrash,_typeVehH);
 

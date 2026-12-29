@@ -1,15 +1,50 @@
 #include "..\..\script_component.hpp"
 
-params ["_markerX"];
+params ["_markerX", ["_fobRequest", [], [[]]]];
 
 //Mission: Logistic supplies
-if (!isServer and hasInterface) exitWith{};
+if (!isServer) exitWith {};
 
-// Prevent spamming multiple supply missions
-if (missionNamespace getVariable ["A3A_supplyMissionActive", false]) exitWith {
-	[localize "STR_A3A_Missions_SUPP_Supplies_tip_header", localize "STR_A3U_supplies_already_active", true] remoteExec ["A3A_fnc_customHint", theBoss];
+private _fromFob = _fobRequest isNotEqualTo [];
+if (_fromFob && {isRemoteExecuted}) exitWith {Warning("Rejected a remote FOB context on SUPP_Supplies")};
+private _recipient = if (_fromFob) then {_fobRequest # 2} else {theBoss};
+private _hintHeader = localize "STR_A3A_Missions_SUPP_Supplies_tip_header";
+private _reply = {
+	if (_fromFob) then {Info_2("FOB Supply Run (city %1): %2",_markerX,_this)};
+	[_hintHeader, _this, true] remoteExecCall ["A3A_fnc_customHint", _recipient];
 };
-missionNamespace setVariable ["A3A_supplyMissionActive", true, true];
+
+// HQ and FOB runs acquire the same lock on the server without yielding.
+private _locked = false;
+isNil {
+	if (!(missionNamespace getVariable ["A3A_supplyMissionActive", false]) && {!_fromFob || {!("SUPP" in A3A_activeTasks)}}) then {
+		missionNamespace setVariable ["A3A_supplyMissionActive", true, true];
+		_locked = true;
+	};
+};
+if (!_locked) exitWith {localize "STR_A3U_supplies_already_active" call _reply};
+
+private _crateClass = "Land_FoodSacks_01_cargo_brown_F";
+private _truckX = objNull;
+private _fobName = "";
+private _failure = "";
+if (_fromFob) then {
+	// Revalidate and place without yielding, so the FOB or crate spot can't change in between.
+	isNil {
+		if (isNil "A3A_missionOriginHook") exitWith {_failure = "The mission origin extension is unavailable on the server."};
+		([_fobRequest, [_markerX, _crateClass]] call A3A_missionOriginHook) params ["", "_name", "_pos", "_rejection"];
+		if (_rejection != "") exitWith {_failure = _rejection};
+		_fobName = _name;
+		_truckX = createVehicle [_crateClass, _pos, [], 0, "CAN_COLLIDE"];
+		if (isNull _truckX) exitWith {_failure = "A crate position was found, but the server could not create the supply crate."};
+		_truckX setPosATL _pos;
+
+	};
+};
+if (_fromFob && {isNull _truckX}) exitWith {
+	missionNamespace setVariable ["A3A_supplyMissionActive", nil, true];
+	_failure call _reply;
+};
 
 private _groups = [];
 private _difficultX = random 10 < tierWar;
@@ -25,13 +60,27 @@ private _limit = if (_difficultX) then {
 _limit params ["_dateLimitNum", "_displayTime"];
 
 private _nameDest = [_markerX] call A3A_fnc_localizar;
-private _taskId = "SUPP" + str A3A_taskCount;
-[[teamPlayer,civilian],_taskId,[format [localize "STR_A3A_Missions_SUPP_Supplies_task_desc",_nameDest,_displayTime],format [localize "STR_A3A_Missions_SUPP_Supplies_task_header", _nameDest],_markerX],_positionX,false,0,true,"Heal",true] call BIS_fnc_taskCreate;
-[_taskId, "SUPP", "CREATED"] remoteExecCall ["A3A_fnc_taskUpdate", 2];
-
-//Creating the box
-private _pos = (getMarkerPos respawnTeamPlayer) findEmptyPosition [1,50,"Land_FoodSacks_01_cargo_brown_F"];
-private _truckX = "Land_FoodSacks_01_cargo_brown_F" createVehicle _pos;
+private _taskId = "";
+private _description = if (_fromFob) then {
+	format ["Pick up the supply crate at %1. Deliver it to the centre of %2, unload it and distribute the supplies before %3.", _fobName, _nameDest, _displayTime]
+} else {
+	format [localize "STR_A3A_Missions_SUPP_Supplies_task_desc", _nameDest, _displayTime]
+};
+private _taskCreated = false;
+isNil {
+	_taskId = "SUPP" + str A3A_taskCount;
+	_taskCreated = [[teamPlayer,civilian],_taskId,[_description,format [localize "STR_A3A_Missions_SUPP_Supplies_task_header", _nameDest],_markerX],_positionX,false,0,true,"Heal",true] call BIS_fnc_taskCreate;
+	if (_taskCreated || {!_fromFob}) then {[_taskId, "SUPP", "CREATED"] call A3A_fnc_taskUpdate};
+};
+if (_fromFob && {!_taskCreated}) exitWith {
+	deleteVehicle _truckX;
+	missionNamespace setVariable ["A3A_supplyMissionActive", nil, true];
+	"The server could not create the Supply Run task. Try requesting it again." call _reply;
+};
+if (!_fromFob) then {
+	private _pos = (getMarkerPos respawnTeamPlayer) findEmptyPosition [1,50,_crateClass];
+	_truckX = _crateClass createVehicle _pos;
+};
 _truckX enableRopeAttach true;
 _truckX allowDamage false;
 [_truckX] call A3A_Logistics_fnc_addLoadAction;
@@ -49,6 +98,9 @@ _truckX addAction ["Delivery infos",
 ];
 [_truckX, teamPlayer] call A3A_fnc_AIVEHinit;
 _truckX setVariable ["destinationX",_nameDest,true];
+if (_fromFob) then {
+	format ["Supply crate ready at %1. Deliver it to %2.", _fobName, _nameDest] call _reply;
+};
 
 [_truckX,localize "STR_marker_supply_box"] spawn A3A_fnc_inmuneConvoy;
 

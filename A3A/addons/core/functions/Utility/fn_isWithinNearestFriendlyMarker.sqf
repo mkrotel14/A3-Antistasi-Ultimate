@@ -41,5 +41,8 @@ if (_position isEqualType objNull && { !assert(!isNull _position) }) exitWith { 
 private _limitDistance = param[1, -1, [0]];
 private _nearestMarker = [_position, _limitDistance] call A3A_fnc_nearestFriendlyMarker;
 
-(_nearestMarker isNotEqualTo "") &&
-{ [_position, _nearestMarker] call A3A_fnc_isWithinMarkerArea };
+if (_nearestMarker != "" && {[_position, _nearestMarker] call A3A_fnc_isWithinMarkerArea}) exitWith {true};
+
+// Optional server-local areas for static weapon initialization and persistence.
+if (!isServer || {!(_position isEqualType objNull)} || {!(_position isKindOf "StaticWeapon")} || {isNil "A3A_staticFriendlyAreaHook"}) exitWith {false};
+[_position, _limitDistance] call A3A_staticFriendlyAreaHook;

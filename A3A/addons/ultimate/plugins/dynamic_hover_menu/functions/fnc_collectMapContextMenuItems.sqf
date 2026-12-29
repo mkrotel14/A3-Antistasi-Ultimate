@@ -31,7 +31,8 @@ if !assert(params[
 
 private _isBlackMarketTrader = toLowerANSI _marker isEqualTo "tradermarker";
 private _isCommander = _player isEqualTo theBoss;
-private _isDestroyed = [_marker] call A3A_fnc_isSiteDestroyed;
+private _isFob = !isNil "STK_fnc_getFobTravelMarkers" && {_marker in (call STK_fnc_getFobTravelMarkers)};
+private _isDestroyed = !_isFob && {[_marker] call A3A_fnc_isSiteDestroyed};
 private _isRallyPoint = toLowerANSI _marker isEqualTo "rallypointmarker";
 private _isMilitaryAdministration = _marker in milAdministrationsX;
 private _isPlayerControlled = sidesX getVariable[_marker, sideUnknown] isEqualTo teamPlayer;
@@ -39,12 +40,15 @@ private _isPlayerControlled = sidesX getVariable[_marker, sideUnknown] isEqualTo
 private _activeItems = createHashMap;
 private _index = -1;
 private _items = QUOTE(getText(_x >> 'statement') isNotEqualTo '') configClasses(configFile >> "A3U" >> "CfgMapContextMenu" >> "Location") select {
-    private _condition = getText(_x >> "condition");
-    private _active = (_condition isEqualTo "true") || { [_marker, _player] call compile _condition };
+    private _fobOnly = getNumber(_x >> "STK_fobOnly") != 0;
+    (_fobOnly == _isFob || {configName _x == QGVAR(Close)}) && {
+        private _condition = getText(_x >> "condition");
+        private _active = (_condition isEqualTo "true") || { [_marker, _player] call compile _condition };
 
-    _activeItems set[configName _x, _active];
+        _activeItems set[configName _x, _active];
 
-    _active || { getNumber(_x >> "showIfDisabled") != 0 };
+        _active || { getNumber(_x >> "showIfDisabled") != 0 }
+    };
 } apply {
     INC(_index);
     [

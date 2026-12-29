@@ -31,6 +31,7 @@ if !assert(params[
 if !assert(!isNull _control) exitWith {};
 
 private _entries = _control getVariable[QGVAR(entries), []];
+if (_index < 0 || {_index >= count _entries}) exitWith {};
 private _entry = _entries select _index;
 
 TRACE_1(QFUNC(onLocationDblClick),_entry);

@@ -3,7 +3,7 @@
 //Mission: Catch airdrop
 if (!isServer and hasInterface) exitWith{};
 
-params ["_markerX"];
+params ["_markerX", ["_fobPos", [], [[]]]];
 
 Info("Airdrop mission init.");
 
@@ -60,7 +60,7 @@ private _escortClass = if(_difficultX) then {
 };
 
 if (isNil "_escortClass") exitWith {
-	["LOG"] remoteExec ["A3A_fnc_missionRequest",2];
+	if (_fobPos isEqualTo []) then {["LOG"] remoteExec ["A3A_fnc_missionRequest",2]};
     Error("Problems with faction templates, rerequesting new logistics mission.");
 };
 

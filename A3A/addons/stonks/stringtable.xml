@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project name="Stonks">
+    <Package name="FobDefense">
+        <Key ID="STR_STK_FobDefense_CaptureReset">
+            <Original>Enemy control of the command building has been broken. The charge countdown has stopped.</Original>
+        </Key>
+        <Key ID="STR_STK_FobDefense_CaptureWarning">
+            <Original>Enemy troops are securing the command building at grid %1. Contest it within %2 seconds or they will blow it up.</Original>
+        </Key>
+        <Key ID="STR_STK_FobDefense_Captured">
+            <Original>Raiders demolished the unguarded command building. The FOB has fallen.</Original>
+        </Key>
+        <Key ID="STR_STK_FobDefense_Description">
+            <Original>An enemy force is moving on %1 and will deploy in about %2 seconds. Break the attack or hold for %3 minutes. You lose if the command building is destroyed, or if at least %4 enemy infantry hold its %5 m perimeter uncontested for %6 seconds and demolish it. Downed rebels do not contest the perimeter. The hold timer cannot award victory during a capture.</Original>
+        </Key>
+        <Key ID="STR_STK_FobDefense_Destroyed">
+            <Original>The command building was destroyed in combat. The FOB has fallen.</Original>
+        </Key>
+        <Key ID="STR_STK_FobDefense_Title">
+            <Original>Defend FOB — %1</Original>
+        </Key>
+    </Package>
+    <Package name="OrbitalSupport">
+        <Key ID="STR_STK_Orbital_Brace">
+            <Original>Orbital drop — Brace for impact</Original>
+        </Key>
+        <Key ID="STR_STK_Orbital_InviteCountdown">
+            <Original>&lt;t color='#d3d9df' size='2'&gt;Orbital drop to grid %1. Boarding in %2 s.&lt;br/&gt;Press ESC to stay at HQ.&lt;/t&gt;</Original>
+        </Key>
+    </Package>
+</Project>

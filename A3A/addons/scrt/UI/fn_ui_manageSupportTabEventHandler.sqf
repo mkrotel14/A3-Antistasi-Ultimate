@@ -8,6 +8,17 @@ if(_mode isEqualTo "ADD") then {
         {
             if(!isNil "isSupportMarkerPlacingLocked" && {isSupportMarkerPlacingLocked}) exitWith {};
 
+            if (supportType isEqualTo "STK_ORBITAL") exitWith {
+                if (!isNil "supportMarkerOrigin") exitWith {};
+
+                playSound "readoutClick";
+                supportMarkerOrigin = createMarkerLocal ["STK_OrbitalLanding", _pos];
+                supportMarkerOrigin setMarkerShapeLocal "ICON";
+                supportMarkerOrigin setMarkerTypeLocal "hd_destroy";
+                supportMarkerOrigin setMarkerColorLocal "ColorBlue";
+                supportMarkerOrigin setMarkerTextLocal "Orbital Drop Landing Point";
+            };
+
             playSound "readoutClick";
 
             if (isNil "supportMarkerOrigin") then {

@@ -63,6 +63,23 @@ class CfgMapContextMenu {
             statement = QUOTE(call FUNC(doRebuildAssets));
         };
 
+        class STK_FobFastTravel: ContextBase {
+            STK_fobOnly = 1;
+            title = "$STR_antistasi_dialogs_main_fast_travel";
+            showIfDisabled = 1;
+            condition = QUOTE(limitedFT != 3 && {!isNil 'STK_fnc_travelPersonal'});
+            statement = QUOTE([ARR_3(_this select 0,_this select 1,true)] spawn FUNCMAIN(fastTravelRadio));
+            closeMap = 1;
+        };
+
+        class STK_FobGarrison: ContextBase {
+            STK_fobOnly = 1;
+            title = "$STR_A3A_garrison_header";
+            showIfDisabled = 1;
+            condition = QUOTE(_isCommander && {!isNil 'STK_fnc_openFobGarrison'});
+            statement = QUOTE(if (!isNil 'STK_fnc_openFobGarrison' && {(_this select 0) in (call STK_fnc_getFobTravelMarkers)}) then {[_this select 0] call STK_fnc_openFobGarrison});
+        };
+
         class GVAR(Close): ContextBase {
             title = "$STR_antistasi_dialogs_hq_button_close_text";
             statement = QUOTE(call FUNC(closeContextMenu));

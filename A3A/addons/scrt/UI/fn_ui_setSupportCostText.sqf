@@ -14,7 +14,17 @@ private _supportType =  lbData [A3A_IDC_COMMANDER_MENU_SUPPORT_TYPE_COMBOBOX, _i
 
 supportType = _supportType;
 
+_costTextBox ctrlSetTooltip "";
 switch (supportType) do {
+    case ("STK_ORBITAL"): {
+        private _orbital = configFile >> "STK_Settings" >> "Orbital";
+        private _supportCost = getNumber (_orbital >> "supportCost");
+        private _airstrikeCost = getNumber (_orbital >> "airstrikeCost");
+        private _hrCost = getNumber (_orbital >> "hrCost");
+        private _resourceCost = getNumber (_orbital >> "resourceCost");
+        _costTextBox ctrlSetText format ["Cost: %1 SP, %2 AS, %3 HR, %4 resources", _supportCost, _airstrikeCost, _hrCost, _resourceCost];
+        _costTextBox ctrlSetTooltip format ["Support points: %1%5Airstrike points: %2%5HR: %3%5Resources: %4", _supportCost, _airstrikeCost, _hrCost, _resourceCost, toString [10]];
+    };
     case ("SUPPLY");
     case ("SMOKE");
     case ("FLARE");

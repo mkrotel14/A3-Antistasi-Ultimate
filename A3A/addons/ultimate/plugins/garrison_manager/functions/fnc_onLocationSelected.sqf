@@ -30,6 +30,7 @@ if !assert(params[
 ]) exitWith {};
 if !assert(!isNull _control) exitWith {};
 
+
 if (_index isEqualTo(_control getVariable[QGVAR(currentSelection), -1337])) exitWith {};
 _control setVariable[QGVAR(currentSelection), _index];
 

@@ -23,6 +23,7 @@ Author:
 TRACE_1(QFUNC(onUpdateLocations),_this);
 
 private _display = uiNamespace getVariable QGVAR(display);
+private _fobId = _display getVariable ["STK_fobGarrisonId", ""];
 private _rootControl = _display getVariable QGVAR(rootControl);
 private _controls = _rootControl getVariable QUIBVAR(controls);
 private _control = _controls get "ListLocations";
@@ -39,9 +40,10 @@ private _closeLocation = {
 };
 
 private _filters = _display getVariable QGVAR(filters);
-private _entries = markersX select {
-    [_x, _filters] call FUNC(filterMarker);
-} apply {
+private _locations = if (_fobId == "") then {
+    markersX select {[_x, _filters] call FUNC(filterMarker)}
+} else {[_fobId] select {sidesX getVariable [_x, sideUnknown] == teamPlayer}};
+private _entries = _locations apply {
     private _side = sidesX getVariable[_x, sideUnknown];
     private _entry = createHashMapFromArray[
         ["picture", ""],
@@ -61,7 +63,16 @@ private _entries = markersX select {
         default { GVAR(markerColorsCache) get "ColorUNKNOWN" };
     }];
 
+    if (_fobId != "") then {
+        private _count = count (garrison getVariable [_x, []]);
+        private _limit = _entry get "limit";
+        _entry set ["limit", if (_limit < 0) then {_count + (server getVariable ["hr", 0])} else {_count max _limit}];
+    };
     private _label = switch true do {
+        case (_fobId != ""): {
+            _entry set ["picture", "\A3\ui_f\data\map\markers\handdrawn\flag_CA.paa"];
+            markerText _x;
+        };
         case(_x isEqualTo "Synd_HQ"): {
             _entry set["picture", "\A3\ui_f\data\map\markers\handdrawn\flag_CA.paa"];
             [LLSTRING(Dialog_LocationsList_SyndicateHQ_Label), _entry] call _closeLocation;

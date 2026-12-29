@@ -1,0 +1,24 @@
+if (!isServer) exitWith {false};
+params ["_record", "_slot", "_class"];
+_record params ["_id", "_centre", "", "", "_radius"];
+if !(_class isKindOf "StaticWeapon") exitWith {false};
+private _weapons = STK_fobWeapons getOrDefault [_id, createHashMap];
+if (_slot in _weapons) exitWith {false};
+private _placements = STK_fobEmplacements getOrDefault [_id, createHashMap];
+private _entry = _placements getOrDefault [_slot, [_class, [_record, _slot] call STK_fnc_fobDefensePosition, -1]];
+_entry params ["", "_intended", "_direction"];
+if (_intended isEqualTo []) exitWith {false};
+private _pos = _intended findEmptyPosition [0, 3, _class];
+if (_pos isEqualTo [] || {surfaceIsWater _pos} || {_pos distance2D _centre > _radius}) exitWith {false};
+if (_direction < 0) then {_direction = _centre getDir _intended};
+private _weapon = createVehicle [_class, _pos, [], 0, "CAN_COLLIDE"];
+if (isNull _weapon) exitWith {false};
+_weapon setDir _direction;
+_weapon setVectorUp surfaceNormal _pos;
+_weapon setPosATL _pos;
+_weapon setVariable ["A3A_excludeVehicleSave", true];
+_weapons set [_slot, _weapon];
+STK_fobWeapons set [_id, _weapons];
+_placements set [_slot, [_class, _pos, _direction]];
+STK_fobEmplacements set [_id, _placements];
+true

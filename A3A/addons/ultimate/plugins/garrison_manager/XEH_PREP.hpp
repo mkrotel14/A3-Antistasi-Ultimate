@@ -25,3 +25,5 @@ PREP(onUpdateSliders);
 PREP(openManager);
 PREP(recruitUnits);
 PREP(updateGarrisonInfo);
+
+PREP(STK_requestFobAction);

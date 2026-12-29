@@ -24,11 +24,16 @@ if(_mode == "ADD") then {
                 ] spawn SCRT_fnc_ui_showMessage;
             };
 
-            if (outpostType == "WATCHPOST") exitWith {
-                [_pos, outpostCost select 0, outpostCost select 1, clientOwner] remoteExec ["SCRT_fnc_outpost_createWatchpost", 2];
+            if (outpostType in ["WATCHPOST", "STK_FOB_STANDARD", "STK_FOB_FORTIFIED"]) exitWith {
+                if (outpostType == "WATCHPOST") then {
+                    [_pos, outpostCost select 0, outpostCost select 1, clientOwner] remoteExec ["SCRT_fnc_outpost_createWatchpost", 2];
+                } else {
+                    private _package = ["standard", "fortified"] select (outpostType == "STK_FOB_FORTIFIED");
+                    [player, "plan", _pos, _package] remoteExecCall ["STK_fnc_fobRequestServer", 2];
+                };
 
                 ["REMOVE"] call SCRT_fnc_ui_establishOutpostEventHandler;
-                                ctrlSetFocus ((findDisplay A3A_IDD_COMMANDER_MENU) displayCtrl A3A_IDC_COMMANDER_MENU_GARRISON_DESCRIPTION_TITLE);
+                ctrlSetFocus ((findDisplay A3A_IDD_COMMANDER_MENU) displayCtrl A3A_IDC_COMMANDER_MENU_GARRISON_DESCRIPTION_TITLE);
                 [] spawn {
                     sleep 0.01;
                     closeDialog 0;

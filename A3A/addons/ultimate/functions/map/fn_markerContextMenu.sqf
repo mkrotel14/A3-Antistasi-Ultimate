@@ -48,6 +48,7 @@ private _deleteGarrisonPanel = {
     _display setVariable ["A3U_mrkMenu_garrGrp", controlNull];
 };
 
+private _isFob = !isNil "STK_fnc_getFobTravelMarkers" && {_originalMarkerName in (call STK_fnc_getFobTravelMarkers)};
 private _markerSide = sidesX getVariable [_originalMarkerName, sideUnknown];
 private _isPlayerControlled = _markerSide == teamPlayer;
 private _isRallyPoint = (toLowerANSI _originalMarkerName) isEqualTo "rallypointmarker";
@@ -66,13 +67,17 @@ if (!_isDestroyed && {_isMilitaryAdministration}) then {
 private _hoverMetaMap = missionNamespace getVariable ["A3U_mrkHoverMetaMap", createHashMap];
 private _markerMetadata = _hoverMetaMap getOrDefault [_markerName, (_hoverMetaMap getOrDefault [_originalMarkerName, []])];
 
-if (_markerMetadata isEqualTo []) then {
-    missionNamespace setVariable ["A3U_suppressNetworkForUI", true];
-    [_originalMarkerName] call A3A_fnc_mrkUpdate;
-    missionNamespace setVariable ["A3U_suppressNetworkForUI", false];
-    
-    _hoverMetaMap = missionNamespace getVariable ["A3U_mrkHoverMetaMap", createHashMap];
-    _markerMetadata = _hoverMetaMap getOrDefault [_markerName, (_hoverMetaMap getOrDefault [_originalMarkerName, []])];
+if (_isFob) then {
+    _markerMetadata = [markerText _originalMarkerName, markerType _originalMarkerName];
+} else {
+    if (_markerMetadata isEqualTo []) then {
+        missionNamespace setVariable ["A3U_suppressNetworkForUI", true];
+        [_originalMarkerName] call A3A_fnc_mrkUpdate;
+        missionNamespace setVariable ["A3U_suppressNetworkForUI", false];
+
+        _hoverMetaMap = missionNamespace getVariable ["A3U_mrkHoverMetaMap", createHashMap];
+        _markerMetadata = _hoverMetaMap getOrDefault [_markerName, (_hoverMetaMap getOrDefault [_originalMarkerName, []])];
+    };
 };
 
 private _bodyText = if (_markerMetadata isEqualTo [] || {count _markerMetadata < 1}) then {
@@ -135,7 +140,7 @@ private _measureGarrisonCtx = {
     format [_str, _currentText]
 };
 
-if (!_isPlayerControlled && {!_isDestroyed}) then {
+if (!_isFob && {!_isPlayerControlled} && {!_isDestroyed}) then {
     private _isMilitary = _originalMarkerName in airportsX || _originalMarkerName in milbases || _originalMarkerName in outposts;
     
     if (_isMilitary) then {
@@ -243,8 +248,9 @@ _titleBarControl ctrlSetPosition [0, 0, _groupWidth, _titleBarHeight];
 _titleBarControl ctrlSetBackgroundColor _profileBackgroundColor;
 _titleBarControl ctrlCommit 0;
 
-private _garrisonCount = count (garrison getVariable [_originalMarkerName, []]);
-private _canShowGarrisonPanel = (!_isRallyPoint && {!_isMilitaryAdministration} && {_isPlayerControlled} && {_garrisonCount > 0});
+private _canShowGarrisonPanel = !_isFob && {!_isRallyPoint} && {!_isMilitaryAdministration} && {_isPlayerControlled} && {
+    (garrison getVariable [_originalMarkerName, []]) isNotEqualTo []
+};
 
 private _titlePositionX = 0.006 * safeZoneW;
 private _titleWidth = _groupWidth - (0.012 * safeZoneW);

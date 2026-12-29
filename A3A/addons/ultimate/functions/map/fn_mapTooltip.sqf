@@ -94,7 +94,8 @@ private _thresholdSq = _selectionThreshold * _selectionThreshold;
 /* ----------------------------------------------------------------------------
     FAST Distance Checking
 ---------------------------------------------------------------------------- */
-private _candidates = markersX + milAdministrationsX + mrkAntennas + ["Synd_HQ", "synd_hq", "TraderMarker", "tradermarker", "RallyPointMarker", "rallypointmarker"];
+private _fobMarkers = if (isNil "STK_fnc_getFobTravelMarkers") then {[]} else {call STK_fnc_getFobTravelMarkers};
+private _candidates = markersX + milAdministrationsX + mrkAntennas + ["Synd_HQ", "synd_hq", "TraderMarker", "tradermarker", "RallyPointMarker", "rallypointmarker"] + _fobMarkers;
 
 {
     if (_x in controlsX) then { continue; };
@@ -123,17 +124,22 @@ if (_nearestMarker != "" && {_nearestDistanceSquared <= _thresholdSq}) then {
     private _origNearest = _nearestMarker;
     if ((_origNearest find "Dum") == 0) then { _origNearest = _origNearest select [3, (count _origNearest) - 3]; };
 
+    private _isFob = _origNearest in _fobMarkers;
+    _mapDisplay setVariable ["STK_tipIsFob", _isFob];
     private _lastMarker = _mapDisplay getVariable ["A3U_tipLastMrk", ""];
     if (_lastMarker != _nearestMarker) then {
         _mapDisplay setVariable ["A3U_tipLastMrk", _nearestMarker];
         _mapDisplay setVariable ["A3U_tipFadeInStart", diag_tickTime];
         _mapDisplay setVariable ["A3U_tipFadeOutStart", -1];
 
-        missionNamespace setVariable ["A3U_suppressNetworkForUI", true];
-        [_origNearest] call A3A_fnc_mrkUpdate;
-        missionNamespace setVariable ["A3U_suppressNetworkForUI", false];
+        // FOBs use the live marker, not the strategic marker metadata pipeline.
+        if (!_isFob) then {
+            missionNamespace setVariable ["A3U_suppressNetworkForUI", true];
+            [_origNearest] call A3A_fnc_mrkUpdate;
+            missionNamespace setVariable ["A3U_suppressNetworkForUI", false];
 
-        _hoverMetaMap = missionNamespace getVariable ["A3U_mrkHoverMetaMap", createHashMap];
+            _hoverMetaMap = missionNamespace getVariable ["A3U_mrkHoverMetaMap", createHashMap];
+        };
     };
 
     _mapDisplay setVariable ["A3U_tipHoverScreen", _nearestScreenPosition];
@@ -145,8 +151,12 @@ if (_nearestMarker != "" && {_nearestDistanceSquared <= _thresholdSq}) then {
     /* --------------------------------------------------------------------
         Tooltip text/icon configuration
     -------------------------------------------------------------------- */
-    private _markerMetadata = _hoverMetaMap getOrDefault [_nearestMarker, []];
-    if (_markerMetadata isEqualTo []) then { _markerMetadata = _hoverMetaMap getOrDefault [_origNearest, []]; };
+    private _markerMetadata = if (_isFob) then {
+        [markerText _origNearest, markerType _origNearest]
+    } else {
+        private _metadata = _hoverMetaMap getOrDefault [_nearestMarker, []];
+        if (_metadata isEqualTo []) then { _hoverMetaMap getOrDefault [_origNearest, []] } else { _metadata };
+    };
 
     private _hoverTextRaw = "";
     private _flagMarkerType = "";

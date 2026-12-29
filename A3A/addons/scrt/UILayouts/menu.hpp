@@ -243,9 +243,10 @@ class missionMenu: SimpleMenuBig
 			text = "$STR_antistasi_dialogs_available_missions_frame_text";
 		};
 
+		// IDs 101–108 let the Stonks laptop bind handlers without changing the HQ actions.
 		class asButton: SimpleButton
 		{
-			idc = -1;
+			idc = 101;
 			text = "$STR_antistasi_dialogs_assassination_text";
 			x = QUOTE(0.257187 * safezoneW + safezoneX);
 			y = QUOTE(0.29 * safezoneH + safezoneY);
@@ -254,7 +255,7 @@ class missionMenu: SimpleMenuBig
 
 		class convoyButton: SimpleButton
 		{
-			idc = -1;
+			idc = 102;
 			text = "$STR_antistasi_dialogs_convoy_text";
 			x = QUOTE(0.477 * safezoneW + safezoneX);
 			y = QUOTE(0.29 * safezoneH + safezoneY);
@@ -263,7 +264,7 @@ class missionMenu: SimpleMenuBig
 
 		class destroyButton: SimpleButton
 		{
-			idc = -1;
+			idc = 103;
 			text = "$STR_antistasi_dialogs_destroy_text";
 			x = QUOTE(0.257187 * safezoneW + safezoneX);
 			y = QUOTE(0.388 * safezoneH + safezoneY);
@@ -272,7 +273,7 @@ class missionMenu: SimpleMenuBig
 
 		class logButton: SimpleButton
 		{
-			idc = -1;
+			idc = 104;
 			text = "$STR_antistasi_dialogs_logistics_text";
 			x = QUOTE(0.477 * safezoneW + safezoneX);
 			y = QUOTE(0.388 * safezoneH + safezoneY);
@@ -281,7 +282,7 @@ class missionMenu: SimpleMenuBig
 
 		class resButton: SimpleButton
 		{
-			idc = -1;
+			idc = 105;
 			text = "$STR_antistasi_dialogs_rescue_text";
 			x = QUOTE(0.257187 * safezoneW + safezoneX);
 			y = QUOTE(0.486 * safezoneH + safezoneY);
@@ -290,7 +291,7 @@ class missionMenu: SimpleMenuBig
 
 		class conButton: SimpleButton
 		{
-			idc = -1;
+			idc = 106;
 			text = "$STR_antistasi_dialogs_conquest_text";
 			x = QUOTE(0.477 * safezoneW + safezoneX);
 			y = QUOTE(0.486 * safezoneH + safezoneY);
@@ -299,7 +300,7 @@ class missionMenu: SimpleMenuBig
 
 		class suppButton: SimpleButton
 		{
-			idc = -1;
+			idc = 107;
 			text = "$STR_antistasi_dialogs_supply_text";
 			x = QUOTE(0.257187 * safezoneW + safezoneX);
 			y = QUOTE(0.584 * safezoneH + safezoneY);
@@ -308,7 +309,7 @@ class missionMenu: SimpleMenuBig
 
 		class randomButton: SimpleButton
 		{
-			idc = -1;
+			idc = 108;
 			text = "$STR_antistasi_dialogs_random_text";
 			x = QUOTE(0.477 * safezoneW + safezoneX);
 			y = QUOTE(0.584 * safezoneH + safezoneY);

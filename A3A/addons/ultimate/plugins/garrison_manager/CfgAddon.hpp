@@ -162,6 +162,7 @@ class PREFIX {
                                     onButtonClickEvent = CBA_EVENT_DIALOG_BTNRECRUIT_CLICK;
                                 };
 
+
                                 class RecruitList {
                                     h = QUOTE(11.5 * UI_GRID_H);
                                     backgroundControlClass = QGVAR(RscTextMessage);
